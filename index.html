@@ -247,10 +247,12 @@ input.gr{width:100px;padding:3px 6px}
   <div class="actions">
     <button id="btnOpen" class="primary">Abrir Excel del día</button>
     <button id="btnPrec" title="Excel que entrega seguridad con los precintos">Cargar precintos</button>
+    <button id="btnIng" title="Excel de Seguridad Patrimonial con chofer y placas">Cargar ingresos</button>
     <button id="btnMasters">Tablas de códigos</button>
     <button id="btnAvance">Avance</button>
     <input type="file" id="file" accept=".xlsx,.xls,.xlsm,.csv" hidden>
     <input type="file" id="fileAv" accept=".json" hidden>
+    <input type="file" id="fileIng" accept=".xlsx,.xls,.xlsm,.csv" hidden>
     <input type="file" id="filePrec" accept=".xlsx,.xls,.xlsm,.csv" hidden>
   </div>
 </header>
@@ -483,7 +485,7 @@ function loadMasters(){const m=lsGet(LSM)||{};S.M={};Object.keys(MS).forEach(k=>
 function saveMasters(){lsSet(LSM,S.M);}
 function loadVis(){const v=lsGet(LSCOLS);S.vis=new Set(Array.isArray(v)?v:COLS.filter(c=>c.def).map(c=>c.id));}
 function saveVis(){lsSet(LSCOLS,[...S.vis]);}
-function emptyDay(){return {emit:{},emitCont:{},gr:{},over:{},who:{},ext:{},prec:{},snap:null,snapAt:''};}
+function emptyDay(){return {emit:{},emitCont:{},gr:{},over:{},who:{},ext:{},prec:{},ing:{},ingSet:{},snap:null,snapAt:''};}
 function setEmit(e,on){if(on){S.pop=e.item;S.day.emit[e.item]=Date.now();S.day.emitCont=S.day.emitCont||{};S.day.emitCont[e.item]=e.cont||'';}else{delete S.day.emit[e.item];if(S.day.emitCont)delete S.day.emitCont[e.item];}}
 function saveDay(){if(S.key)lsSet('pc2.day.'+S.key,S.day);}
 let toastT;
@@ -536,6 +538,47 @@ function loadPrecintos(f){
     saveDay();S.precNote={ok,tot,none};render();toast('Precintos cargados en '+ok+' de '+tot+' contenedores');
   }catch(err){console.error(err);toast('No pude leer ese archivo');}});
 }
+/* ---------- Ingresos de seguridad: chofer y placas por contenedor ---------- */
+const ING_KEYS=['placa','placaCarreta','constancia','marca','nombres','apellidos','documento','tipoDoc','licencia'];
+function isoDay(v){const t=String(v||'').trim();let m=t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
+  m=t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);return m?(m[3].length===2?'20'+m[3]:m[3])+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0'):'';}
+function parseIngresos(matrix){
+  const hi=matrix.findIndex(r=>r&&r.some(c=>norm(c)==='nom conductor')&&r.some(c=>norm(c)==='contenedor'));if(hi<0)return null;
+  const h=matrix[hi].map(c=>norm(c));const col=n=>h.indexOf(n);
+  const g=(r,n)=>col(n)<0?'':String(r[col(n)]==null?'':r[col(n)]).trim();
+  return matrix.slice(hi+1).map(r=>({cont:compactKey(g(r,'contenedor')),nom:g(r,'nom conductor').toUpperCase().replace(/\s+/g,' '),placa:compactKey(g(r,'placa tracto')),carreta:compactKey(g(r,'placa carreta')),
+    fecha:isoDay(g(r,'fecha proyeccion')),llegada:g(r,'hora llegada fundo'),destino:g(r,'destino packing'),estado:g(r,'estado').toUpperCase()})).filter(x=>x.cont&&x.estado!=='CANCELADO');
+}
+const nameKey=t=>norm(t).split(' ').filter(Boolean).sort().join(' ');
+function ingValues(x){
+  const o={placa:x.placa,placaCarreta:x.carreta};
+  const v=S.M.vehiculos.find(t=>compactKey(t.placa)===x.placa);if(v){o.constancia=v.constancia;o.marca=v.marca;}
+  const c=S.M.conductores.find(t=>nameKey(t.apellidos+' '+t.nombres)===nameKey(x.nom));
+  if(c){o.nombres=c.nombres;o.apellidos=c.apellidos;o.documento=c.documento;o.tipoDoc=c.tipoDoc;o.licencia=c.licencia;}
+  else{const w=x.nom.split(' ').filter(Boolean);const n=w.length>2?2:1;o.apellidos=w.slice(0,n).join(' ');o.nombres=w.slice(n).join(' ');}
+  return o;
+}
+function applyIngresos(){
+  S.day.ing=S.day.ing||{};S.day.ingSet=S.day.ingSet||{};S.day.ext=S.day.ext||{};
+  S.rows.forEach(r=>{const x=S.day.ing[compactKey(r.cont)];if(!x)return;
+    const ext=S.day.ext[r.item]||(S.day.ext[r.item]={});const prev=S.day.ingSet[r.item]||{};const val=ingValues(x);
+    ING_KEYS.forEach(k=>{if(ext[k]&&ext[k]!==prev[k])return;if(val[k])ext[k]=val[k];else delete ext[k];});
+    S.day.ingSet[r.item]=val;});
+}
+function loadIngresos(f){
+  if(!f)return;if(!S.rows.length){toast('Primero abre el Excel del día');return;}
+  readFileBuf(f,buf=>{try{
+    const wb=XLSX.read(buf,{type:'array'});let list=null;
+    for(const n of wb.SheetNames){list=parseIngresos(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:'',blankrows:false}));if(list)break;}
+    if(!list){toast('Ese archivo no parece el registro de ingresos (faltan Nom_conductor y Contenedor)');return;}
+    const base=Date.parse(S.key);const near=x=>{const d=Date.parse(x.fecha);return !isFinite(d)||!isFinite(base)||Math.abs(d-base)<=2*864e5;};
+    const want=new Set(S.rows.map(r=>compactKey(r.cont)).filter(Boolean));S.day.ing=S.day.ing||{};const got={};
+    list.filter(x=>want.has(x.cont)&&near(x)).sort((a,b)=>(a.fecha+a.llegada).localeCompare(b.fecha+b.llegada)).forEach(x=>{got[x.cont]=x;});
+    Object.assign(S.day.ing,got);applyIngresos();saveDay();
+    S.ingNote={ok:Object.keys(got).length,tot:want.size,none:[...want].filter(c=>!S.day.ing[c])};render();if(S.open!=null&&!$('#detail').hidden)renderCard(S.open);
+    toast('Chofer y placas en '+S.ingNote.ok+' de '+S.ingNote.tot+' contenedores');
+  }catch(err){console.error(err);toast('No pude leer ese archivo');}});
+}
 function rebuild(useSaved,isNewLoad){
   S.headers=(S.matrix[S.hIdx]||[]).map(c=>String(c==null?'':c).trim());
   S.map=autoMap(S.headers,useSaved?lsGet(LSMAP):null);
@@ -547,6 +590,7 @@ function rebuild(useSaved,isNewLoad){
   S.migNote=migrateDay();const adopt=adoptOrphans();S.prevEmit=prevEmitMap();
   if(S.day.snap)S.day.snap.forEach(r=>{if(adopt[r.item])r.item=adopt[r.item];});
   S.day.prec=S.day.prec||{};S.rows.forEach(r=>{if(r.pAdu||r.pCable){const p=S.day.prec[r.item]||(S.day.prec[r.item]={});if(r.pAdu)p.pAdu=r.pAdu;if(r.pCable)p.pCable=r.pCable;}});
+  applyIngresos();
   S.chg={};S.diff=null;
   if(isNewLoad){
     if(S.day.snap){const d=diffRows(S.day.snap,S.rows);
@@ -702,6 +746,8 @@ function renderNotice(){
   if(S.hdrN<5||miss.length){any=true;nb.append(el('span',null,S.hdrN<5?'No reconozco bien las columnas de este Excel.':'No encontré las columnas: '+miss.join(', ')+'.'));
     const b=el('button',null,'Ajustar columnas del Excel');b.onclick=openMap;nb.append(b);}
   if(S.migNote){any=true;nb.append(el('span',null,'Se actualizó el avance guardado a la nueva forma de identificar contenedores: '+S.migNote.moved+' ítems movidos'+(S.migNote.lost?', '+S.migNote.lost+' no se pudieron ubicar':'')+'. Revisa las emitidas.'));const b=el('button',null,'Entendido');b.onclick=()=>{S.migNote=null;renderNotice();};nb.append(b);}
+  if(S.ingNote){any=true;const n=S.ingNote;nb.append(el('span',null,'Chofer y placas cargados en '+n.ok+' de '+n.tot+' contenedores.'+(n.none.length?' Sin registro de ingreso: '+n.none.slice(0,6).join(', ')+(n.none.length>6?' y '+(n.none.length-6)+' más':'')+'.':'')));
+    const b=el('button',{class:'small'},'Entendido');b.onclick=()=>{S.ingNote=null;render();};nb.append(b);}
   if(S.precNote){any=true;const pn=S.precNote;nb.append(el('span',null,'Precintos cargados en '+pn.ok+' de '+pn.tot+' contenedores.'+(pn.none.length?' Sin coincidencia en el Excel del día: '+pn.none.slice(0,6).join(', ')+(pn.none.length>6?' y '+(pn.none.length-6)+' más':'')+'.':'')));const b=el('button',null,'Entendido');b.onclick=()=>{S.precNote=null;renderNotice();};nb.append(b);}
   nb.hidden=!any;
 }
@@ -917,6 +963,7 @@ function renderCard(item){
   e.al.forEach(a=>B.append(el('div',{class:'alist '+a.l},a.t)));
   e.cod.forEach(t=>B.append(el('div',{class:'alist cod'},t)));
   const inputs={};
+  const sapNum=v=>{const t=String(v==null?'':v).replace(/,/g,'').trim();return t&&isFinite(Number(t))?Number(t).toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDigits:3}):String(v==null?'':v);};
   const row=(label,val,opt)=>{opt=opt||{};const r=el('div',{class:'drow'+(S.chg[e.item+'|'+(opt.key||'')]?' chg':'')});r.append(el('div',{class:'dl'},label+(opt.mod?' ✎ (el Excel dice: '+(e._src[opt.key]||'vacío')+')':'')));
     let dv;
     if(editing&&opt.key&&OVR.includes(opt.key)){
@@ -970,6 +1017,10 @@ function renderCard(item){
     onPick:t=>{const o=eo();o.placa=t.placa;if(t.constancia)o.constancia=t.constancia;else delete o.constancia;if(t.marca)o.marca=t.marca;else delete o.marca;picking=null;saveDay();renderCard(item);},
     onDelete:t=>{S.M.vehiculos.splice(S.M.vehiculos.indexOf(t),1);saveMasters();}}));
   let vc=null,vm=null,refPie=()=>{},refPrec=()=>{};
+  const ing=S.day.ing&&S.day.ing[compactKey(e.cont)];
+  if(ing){B.append(el('div',{class:'alist'},'Ingreso registrado'+(ing.llegada?' a las '+ing.llegada:'')+': '+ing.nom+', placas '+ing.placa+' / '+ing.carreta+(ing.destino?', destino '+ing.destino:'')+'.'));
+    const pk=String(ing.destino).match(/\d/),pe=String(e.packing).match(/\d/);
+    if(pk&&pe&&pk[0]!==pe[0])B.append(el('div',{class:'alist warn'},'Seguridad lo envió a '+ing.destino+' y aquí figura packing '+pe[0]+'. Confirma cuál es el correcto.'));}
   const upsertVeh=()=>{const o=eo();if(!o.placa||(!o.constancia&&!o.marca))return;let en=vehOf(o.placa);if(!en){en={placa:o.placa,constancia:'',marca:'',notas:''};S.M.vehiculos.push(en);}en.constancia=o.constancia||en.constancia;en.marca=o.marca||en.marca;saveMasters();};
   const vp=inputRow('Placa vehicular (tracto)',()=>eo().placa,v=>{v=v.toUpperCase().replace(/\s+/g,'');vp.value=v;setExt('placa',v);
       const en=vehOf(v);setExt('constancia',en?en.constancia:'');setExt('marca',en?en.marca:'');
@@ -990,6 +1041,7 @@ function renderCard(item){
   cf.tipoDoc=inputRow('Tipo de documento (1 DNI, 4 carnet de extranjería)',()=>eo().tipoDoc,v=>{setExt('tipoDoc',v);upsertCond();},'1 o 4');
   cf.documento=inputRow('N° de documento del conductor',()=>eo().documento,v=>{setExt('documento',v);const en=condOf(v);
       if(en){['tipoDoc','nombres','apellidos','licencia'].forEach(k=>{setExt(k,en[k]||'');cf[k].value=en[k]||'';cf[k].classList.toggle('red',!cf[k].value);});}upsertCond();},'Número de documento');
+  if(ing&&!condOf(eo().documento))B.append(el('div',{class:'alist warn'},'Nombres y apellidos se separaron automáticamente del registro de ingreso. Revísalos y completa documento y licencia; quedarán guardados para la próxima vez.'));
   cf.nombres=inputRow('Nombres',()=>eo().nombres,v=>{setExt('nombres',v.toUpperCase());cf.nombres.value=v.toUpperCase();upsertCond();},'Nombres');
   cf.apellidos=inputRow('Apellidos',()=>eo().apellidos,v=>{setExt('apellidos',v.toUpperCase());cf.apellidos.value=v.toUpperCase();upsertCond();},'Apellidos');
   cf.licencia=inputRow('Licencia',()=>eo().licencia,v=>{setExt('licencia',v.toUpperCase());cf.licencia.value=v.toUpperCase();upsertCond();},'Licencia');
@@ -1000,7 +1052,7 @@ function renderCard(item){
   const mkPie=()=>{const x=eo();const pie=x.placa?('PLACAS '+x.placa+(x.placaCarreta?' / '+x.placaCarreta:'')+(x.config?' CONFIGURACION VEHICULAR '+x.config:'')):'';
     row('Texto pie de detalle (armado con el vehículo)',pie||'Completa el vehículo para armarlo',{red:!pie,copy:pie});return B.lastChild;};
   let pieNode=mkPie();refPie=()=>{const old=pieNode;pieNode=mkPie();old.replaceWith(pieNode);};
-  row('Peso bruto de la carga (KG)',e.pbruto,{key:'pbruto',mod:e._mod.includes('pbruto')});
+  row('Peso bruto de la carga (KG)',sapNum(e.pbruto),{key:'pbruto',mod:e._mod.includes('pbruto')});
   row('N° DAM (sin el cero inicial, listo para SAP)',e.dam,{key:'dam',mod:e._mod.includes('dam')});
   row('Contenedor',e.cont,{key:'cont',mod:e._mod.includes('cont')});
   row('Precinto de aduanas',e.pAdu,{key:'pAdu',mod:e._mod.includes('pAdu')});
@@ -1018,10 +1070,12 @@ function renderCard(item){
   });
   if(!e.prods.length)B.append(el('div',{class:'dv'},'Sin producto en el Excel'));
   if(e._mod.includes('pt'))B.append(el('div',{class:'alist warn'},'Producto cambiado a mano. El Excel decía: '+String(e._src.pt||'vacío').replace(/\s*\n\s*/g,' / ')));
-  row(e.prods.length>1?'Cantidad de cajas, CJ (total del contenedor)':'Cantidad de cajas (CJ)',e.cajas,{key:'cajas',mod:e._mod.includes('cajas')});
-  row(e.prods.length>1?'Peso neto (total del contenedor)':'Peso neto',e.pneto,{key:'pneto',mod:e._mod.includes('pneto')});
+  B.append(el('div',{class:'dsub cnt'},'Línea de posición'));
+  row(e.prods.length>1?'Cantidad, CJ (total del contenedor)':'Cantidad (CJ)',sapNum(e.cajas),{key:'cajas',mod:e._mod.includes('cajas')});
+  row(e.prods.length>1?'Peso bruto, KG (total del contenedor)':'Peso bruto (KG)',sapNum(e.pbruto),{red:!String(e.pbruto||'').trim()});
+  row(e.prods.length>1?'Peso neto (total del contenedor)':'Peso neto',sapNum(e.pneto),{key:'pneto',mod:e._mod.includes('pneto')});
   const pn=Number(String(e.pneto==null?'':e.pneto).replace(/,/g,''));
-  const txtPos=(String(e.pneto||'').trim()&&isFinite(pn))?'PESO NETO '+pn.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' KG':'';
+  const txtPos=(String(e.pneto||'').trim()&&isFinite(pn))?'PESO NETO '+sapNum(pn)+' KG':'';
   row('Texto adicional de posición',txtPos||'Falta el peso neto',{red:!txtPos,copy:txtPos});
 
   /* ---- referencia y cierre ---- */
@@ -1193,7 +1247,7 @@ function importAvance(f){
   rd.onload=e=>{try{const j=JSON.parse(e.target.result);if(j.app!=='panel-guias')throw 0;
     if(!j.day||j.day.ver!==2){toast('Ese avance es de una versión anterior. Guárdalo de nuevo desde esta versión');return;}
     if(!S.key){S.key=j.key;S.day=emptyDay();}
-    ['emit','emitCont','gr','over','who','ext','prec'].forEach(k=>{S.day[k]=Object.assign(S.day[k]||{},j.day[k]||{});});
+    ['emit','emitCont','gr','over','who','ext','prec','ing','ingSet'].forEach(k=>{S.day[k]=Object.assign(S.day[k]||{},j.day[k]||{});});
     saveDay();if(S.rows.length)render();toast('Avance cargado');}catch(err){toast('Ese archivo no es un avance válido');}};
   rd.readAsText(f);
 }
@@ -1221,6 +1275,8 @@ function importBackup(f){
 /* ---------- Eventos ---------- */
 $('#btnOpen').onclick=()=>$('#file').click();
 $('#file').onchange=e=>{handleFile(e.target.files[0]);e.target.value='';};
+$('#btnIng').onclick=()=>$('#fileIng').click();
+$('#fileIng').onchange=e=>{loadIngresos(e.target.files[0]);e.target.value='';};
 $('#btnPrec').onclick=()=>$('#filePrec').click();
 $('#filePrec').onchange=e=>{loadPrecintos(e.target.files[0]);e.target.value='';};
 $('#fileAv').onchange=e=>{importAvance(e.target.files[0]);e.target.value='';};
