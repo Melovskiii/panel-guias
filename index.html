@@ -1018,7 +1018,7 @@ function renderCard(item){
     onDelete:t=>{S.M.vehiculos.splice(S.M.vehiculos.indexOf(t),1);saveMasters();}}));
   let vc=null,vm=null,refPie=()=>{},refPrec=()=>{};
   const ing=S.day.ing&&S.day.ing[compactKey(e.cont)];
-  if(ing){B.append(el('div',{class:'alist'},'Ingreso registrado'+(ing.llegada?' a las '+ing.llegada:'')+': '+ing.nom+', placas '+ing.placa+' / '+ing.carreta+'.'));
+  if(ing){B.append(el('div',{class:'alist'},'Ingreso registrado'+(ing.llegada?' a las '+ing.llegada:'')+': '+ing.nom+', placas '+ing.placa+' / '+ing.carreta+'.'));}
   const upsertVeh=()=>{const o=eo();if(!o.placa||(!o.constancia&&!o.marca))return;let en=vehOf(o.placa);if(!en){en={placa:o.placa,constancia:'',marca:'',notas:''};S.M.vehiculos.push(en);}en.constancia=o.constancia||en.constancia;en.marca=o.marca||en.marca;saveMasters();};
   const vp=inputRow('Placa vehicular (tracto)',()=>eo().placa,v=>{v=v.toUpperCase().replace(/\s+/g,'');vp.value=v;setExt('placa',v);
       const en=vehOf(v);setExt('constancia',en?en.constancia:'');setExt('marca',en?en.marca:'');
