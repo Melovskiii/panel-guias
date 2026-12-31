@@ -261,6 +261,8 @@ th{background:var(--card)}
 ::-webkit-scrollbar-thumb:hover{background-color:var(--brand);border-width:2px}
 ::-webkit-scrollbar-thumb:active{background-color:var(--brand);border-width:1px}
 @supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:var(--steel) transparent}}
+button.sap{background:var(--brandbg);border-color:var(--brand);color:var(--brand-text);font-weight:600}
+.bw button{white-space:nowrap}
 /* riel de pasos de la ficha */
 #detail{overscroll-behavior:contain}
 #detail::-webkit-scrollbar{width:8px}
@@ -1006,19 +1008,22 @@ function renderCard(item){
       else{dv=el('input',{type:'text'});dv.value=e[opt.key]||'';}
       inputs[opt.key]=dv;const w=el('div',{class:'dv'});w.append(dv);r.append(w);r.append(el('span'));
     }else{
-      dv=el('div',{class:'dv'+(opt.red?' red':'')},val||'—');r.append(dv);
+      dv=el('div',{class:'dv'+(opt.red?' red':'')},opt.sap||val||'—');r.append(dv);
       const b=el('button',{class:'small'},'Copiar');b.onclick=()=>{const v=opt.copy!=null?opt.copy:val;if(v){copyText(v,'Copiado ('+tag+'): '+v);flashBtn(b,'Copiado ✓');}};
       if(opt.pick&&!editing){const c=el('button',{class:'small'},picking===opt.pick?'Cerrar búsqueda':'Cambiar');c.onclick=()=>{picking=picking===opt.pick?null:opt.pick;renderCard(item);};const bw=el('span',{class:'bw'});bw.append(c,b);r.append(bw);}
+      else if(opt.sap!=null){b.textContent='Número';const s2=el('button',{class:'small sap'},'Texto SAP');s2.onclick=()=>{if(opt.sap){copyText(opt.sap,'Copiado ('+tag+'): '+opt.sap);flashBtn(s2,'Copiado ✓');}};const bw=el('span',{class:'bw'});bw.append(b,s2);r.append(bw);}
       else r.append(b);
     }
     B.append(r);if(opt.pick&&picking===opt.pick&&!editing)opt.open(B);};
   const apply=(fn)=>{fn();picking=null;saveDay();render();};
   const sec=(n,title,cls)=>{const x=el('div',{class:'dsec '+cls});if(n)x.append(el('span',{class:'stp'},String(n)));x.append(document.createTextNode(title));B.append(x);};
-  const inputRow=(label,get,set,ph,list)=>{const r=el('div',{class:'drow'});r.append(el('div',{class:'dl'},label));
+  const inputRow=(label,get,set,ph,list,sap)=>{const r=el('div',{class:'drow'});r.append(el('div',{class:'dl'},label));
     const i=el('input',{type:'text',placeholder:ph||'Escribe aquí'});if(list)i.setAttribute('list',list);i.value=get()||'';if(!i.value)i.classList.add('red');
     i.oninput=()=>i.classList.toggle('red',!i.value.trim());i.onchange=()=>{set(i.value.trim());};
     const w=el('div',{class:'dv'});w.append(i);r.append(w);
-    const b=el('button',{class:'small'},'Copiar');b.onclick=()=>{const v=i.value.trim();if(v){copyText(v,'Copiado ('+tag+'): '+v);flashBtn(b,'Copiado ✓');}};r.append(b);B.append(r);return i;};
+    const b=el('button',{class:'small'},'Copiar');b.onclick=()=>{const v=i.value.trim();if(v){copyText(v,'Copiado ('+tag+'): '+v);flashBtn(b,'Copiado ✓');}};
+    if(sap){b.textContent='Número';const s2=el('button',{class:'small sap'},'Texto SAP');s2.onclick=()=>{const v=i.value.trim();if(v){const t=sap(v);copyText(t,'Copiado ('+tag+'): '+t);flashBtn(s2,'Copiado ✓');}};const bw=el('span',{class:'bw'});bw.append(b,s2);r.append(bw);}else r.append(b);
+    B.append(r);return i;};
   const ext=S.day.ext=S.day.ext||{};const eo=()=>ext[e.item]||(ext[e.item]={});
   const setExt=(k,v)=>{const o=eo();if(v)o[k]=v;else delete o[k];if(!Object.keys(o).length)delete ext[e.item];saveDay();};
   const dlist=(k)=>{const id='dl-'+k;const dl=el('datalist',{id});const seen=new Set();Object.keys(ext).forEach(x=>{const v=ext[x][k];if(v&&!seen.has(v)){seen.add(v);dl.append(el('option',{value:v}));}});B.append(dl);return id;};
@@ -1051,7 +1056,7 @@ function renderCard(item){
   pickBar('veh','Vehículos guardados',h=>inlinePicker(h,{placeholder:'Buscar por placa o marca…',list:()=>S.M.vehiculos,label:t=>t.placa,sub:t=>[t.marca,t.constancia].filter(Boolean).join('  ·  '),
     onPick:t=>{const o=eo();o.placa=t.placa;if(t.constancia)o.constancia=t.constancia;else delete o.constancia;if(t.marca)o.marca=t.marca;else delete o.marca;picking=null;saveDay();renderCard(item);},
     onDelete:t=>{S.M.vehiculos.splice(S.M.vehiculos.indexOf(t),1);saveMasters();}}));
-  let vc=null,vm=null,refPie=()=>{},refPrec=()=>{};
+  let vc=null,vm=null,refPie=()=>{};
   const ing=S.day.ing&&S.day.ing[compactKey(e.cont)];
   if(ing){B.append(el('div',{class:'alist'},'Ingreso registrado'+(ing.llegada?' a las '+ing.llegada:'')+': '+ing.nom+', placas '+ing.placa+' / '+ing.carreta+'.'));}
   const upsertVeh=()=>{const o=eo();if(!o.placa||(!o.constancia&&!o.marca))return;let en=vehOf(o.placa);if(!en){en={placa:o.placa,constancia:'',marca:'',notas:''};S.M.vehiculos.push(en);}en.constancia=o.constancia||en.constancia;en.marca=o.marca||en.marca;saveMasters();};
@@ -1085,16 +1090,12 @@ function renderCard(item){
   const mkPie=()=>{const x=eo();const pie=x.placa?('PLACAS '+x.placa+(x.placaCarreta?' / '+x.placaCarreta:'')+(x.config?' CONFIGURACION VEHICULAR '+x.config:'')):'';
     row('Texto pie de detalle (armado con el vehículo)',pie||'Completa el vehículo para armarlo',{red:!pie,copy:pie});return B.lastChild;};
   let pieNode=mkPie();refPie=()=>{const old=pieNode;pieNode=mkPie();old.replaceWith(pieNode);};
-  row('Peso bruto de la carga (KG)',sapNum(e.pbruto),{key:'pbruto',mod:e._mod.includes('pbruto')});
   row('N° DAM (sin el cero inicial, listo para SAP)',e.dam,{key:'dam',mod:e._mod.includes('dam')});
   row('Contenedor',e.cont,{key:'cont',mod:e._mod.includes('cont')});
-  row('Precinto de aduanas',e.pAdu,{key:'pAdu',mod:e._mod.includes('pAdu')});
-  row('Precinto de cable',e.pCable,{key:'pCable',mod:e._mod.includes('pCable')});
-  inputRow('Precinto SENASA (opcional)',()=>eo().precSenasa,v=>{setExt('precSenasa',v);refPrec();},'Número');
-  inputRow('Precinto de la línea (opcional)',()=>eo().precLinea,v=>{setExt('precLinea',v);refPrec();},'Número');
-  const mkPrec=()=>{const prec=[e.pAdu?'ADUANAS '+e.pAdu:'',e.pCable||'',eo().precSenasa?'SENASA '+eo().precSenasa:'',eo().precLinea?'LINEA '+eo().precLinea:''].filter(Boolean).join(' / ');
-    row('Precinto (texto armado para SAP)',prec||'Sin precintos todavía',{red:!e.pAdu||!e.pCable,copy:prec});return B.lastChild;};
-  let precNode=mkPrec();refPrec=()=>{const old=precNode;precNode=mkPrec();old.replaceWith(precNode);};
+  row('Precinto de aduanas',e.pAdu,{key:'pAdu',mod:e._mod.includes('pAdu'),sap:e.pAdu?'ADUANAS '+e.pAdu:'',red:!e.pAdu});
+  row('Precinto de cable',e.pCable,{key:'pCable',mod:e._mod.includes('pCable'),sap:e.pCable?'/ '+e.pCable:'',red:!e.pCable});
+  inputRow('Precinto SENASA (opcional)',()=>eo().precSenasa,v=>setExt('precSenasa',v),'Número',null,v=>'/ SENASA '+v);
+  inputRow('Precinto de la línea (opcional)',()=>eo().precLinea,v=>setExt('precLinea',v),'Número',null,v=>'/ LINEA '+v);
   e.prods.forEach((p,i)=>{
     row('Producto '+(i+1)+(p.pallets!=null?', '+p.pallets+' pallets':''),p.text,{copy:p.text,pick:'prod'+i,open:h=>inlinePicker(h,{placeholder:'Buscar producto o ID…',list:()=>S.M.productos,label:t=>t.texto,sub:t=>t.codigo,
       onPick:t=>apply(()=>{const np=e.prods.map((q,j)=>j===i?t.texto+(q.pallets!=null?' - '+q.pallets+'PE':''):q.raw).join('\n');setOver(e.item,'pt',np);})})});
@@ -1105,11 +1106,10 @@ function renderCard(item){
   if(e._mod.includes('pt'))B.append(el('div',{class:'alist warn'},'Producto cambiado a mano. El Excel decía: '+String(e._src.pt||'vacío').replace(/\s*\n\s*/g,' / ')));
   B.append(el('div',{class:'dsub cnt'},'Línea de posición'));
   row(e.prods.length>1?'Cantidad, CJ (total del contenedor)':'Cantidad (CJ)',sapNum(e.cajas),{key:'cajas',mod:e._mod.includes('cajas')});
-  row(e.prods.length>1?'Peso bruto, KG (total del contenedor)':'Peso bruto (KG)',sapNum(e.pbruto),{red:!String(e.pbruto||'').trim()});
-  row(e.prods.length>1?'Peso neto (total del contenedor)':'Peso neto',sapNum(e.pneto),{key:'pneto',mod:e._mod.includes('pneto')});
+  row(e.prods.length>1?'Peso bruto, KG (total del contenedor)':'Peso bruto (KG)',sapNum(e.pbruto),{key:'pbruto',mod:e._mod.includes('pbruto'),red:!String(e.pbruto||'').trim()});
   const pn=Number(String(e.pneto==null?'':e.pneto).replace(/,/g,''));
   const txtPos=(String(e.pneto||'').trim()&&isFinite(pn))?'PESO NETO '+sapNum(pn)+' KG':'';
-  row('Texto adicional de posición',txtPos||'Falta el peso neto',{red:!txtPos,copy:txtPos});
+  row(e.prods.length>1?'Peso neto y texto de posición (total del contenedor)':'Peso neto y texto de posición',sapNum(e.pneto),{key:'pneto',mod:e._mod.includes('pneto'),sap:txtPos,red:!txtPos});
 
   /* ---- referencia y cierre ---- */
   sec(0,'Referencia del contenedor','s-ref');
