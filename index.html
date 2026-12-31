@@ -15,14 +15,14 @@
   --repro:#4b5fa8;--reprobg:#e8ebf7;--tm:#1d5a8a;--tmbg:#e1eef8;--tt:#8a5a12;--ttbg:#f6ebd9;--sinbg:#fdf6e8;
   --pk1:#5e7f95;--pk1bg:#e3ecf1;--pk2:#2e6be6;--pk2bg:#e2ebfd;--pk3:#7a3fc2;--pk3bg:#eee4fa;--pkd:#8a96a3;--pkdbg:#eceff2;--onpk:#fff;
 }
-@media (prefers-color-scheme:dark){:root{
+:root[data-theme=dark]{color-scheme:dark;
   --bg:#11161b;--card:#1a2129;--ink:#e8eef3;--muted:#95a2af;--line:#2a343f;--steel:#3a4755;
   --action:#e8eef3;--action-ink:#11161b;
   --ok:#4cc98a;--okbg:#173a2a;--warn:#f0a850;--warnbg:#3a2b14;--err:#ff8c82;--errbg:#40211f;
   --hover:#202a33;--chg:#4a4318;--focus:#6f9bff;
   --repro:#9db0ee;--reprobg:#262f55;--tm:#8cc2ea;--tmbg:#1c3547;--tt:#e6c07c;--ttbg:#3a2f1a;--sinbg:#2f2a1c;
   --pk1:#86a8be;--pk1bg:#22323d;--pk2:#6f9bff;--pk2bg:#1f2d4d;--pk3:#b78af0;--pk3bg:#32244d;--pkd:#8793a0;--pkdbg:#252d36;--onpk:#0f1419;
-}}
+}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--body)}
 h1,h2,h3{font-family:var(--display);margin:0;font-weight:600;letter-spacing:.01em}
@@ -235,6 +235,40 @@ input.gr{width:100px;padding:3px 6px}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:99px;opacity:0;transition:.2s;pointer-events:none;z-index:20}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 @media (max-width:700px){main{padding:12px}.lane{grid-template-columns:1fr}.top{padding:10px 12px}}
+/* ---------- Identidad: rojo Pedregal ---------- */
+:root{color-scheme:light;--brand:#c4122f;--brand-ink:#fff;--brand-text:#b00f29;--brandbg:#fbe9ec;
+  --bg:#f3f1f1;--ink:#221c1e;--muted:#6a6064;--line:#e5e0e1;--steel:#d3cbcd;--hover:#f8f5f5;--action:var(--brand);--action-ink:var(--brand-ink)}
+:root[data-theme=dark]{--brand:#c8183a;--brand-text:#ff7585;--brandbg:#3a1a21;
+  --bg:#141113;--card:#1e1a1c;--ink:#f1ecee;--muted:#a89da1;--line:#332c2f;--steel:#4a4044;--hover:#282225;--action:var(--brand);--action-ink:#fff}
+.top{background:linear-gradient(var(--brand),var(--brand));color:var(--brand-ink);border:0;position:relative;padding-bottom:18px}
+.top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:7px;background:repeating-linear-gradient(90deg,rgba(0,0,0,.28) 0 3px,rgba(255,255,255,.14) 3px 6px,transparent 6px 12px)}
+.top .brand p{color:rgba(255,255,255,.82)}
+.top .logo{background:#fff}.top .logo::after{background:repeating-linear-gradient(90deg,var(--brand) 0 3px,transparent 3px 7px);opacity:.55}
+.top button{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.35);color:#fff}
+.top button:hover{background:rgba(255,255,255,.22);border-color:#fff}
+.top button.primary{background:#fff;color:#a50e27;border-color:#fff}
+.top :focus-visible{outline-color:#fff}
+.tab2.on{border-bottom-width:3px}
+.box.sel{outline-color:var(--brand)}
+tr.sel{outline-color:var(--brand)}
+th{background:var(--card)}
+::selection{background:var(--brand);color:#fff}
+/* barras de desplazamiento */
+::-webkit-scrollbar{width:12px;height:12px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--steel);border:4px solid transparent;border-radius:99px;background-clip:padding-box;min-height:44px;min-width:44px}
+::-webkit-scrollbar-thumb:hover{background-color:var(--brand);border-width:2px}
+::-webkit-scrollbar-thumb:active{background-color:var(--brand);border-width:1px}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:var(--steel) transparent}}
+/* riel de pasos de la ficha */
+#detail{overscroll-behavior:contain}
+#detail::-webkit-scrollbar{width:8px}
+#detail::-webkit-scrollbar-thumb{border-width:2px}
+.rail{flex-basis:100%;display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:4px}
+.rail button{border:0;border-radius:0;background:transparent;padding:6px 0 0;border-top:4px solid var(--line);font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rail button.past{border-top-color:var(--steel)}
+.rail button.on{border-top-color:var(--brand);color:var(--brand-text);font-weight:700}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -250,6 +284,7 @@ input.gr{width:100px;padding:3px 6px}
     <button id="btnIng" title="Excel de Seguridad Patrimonial con chofer y placas">Cargar ingresos</button>
     <button id="btnMasters">Tablas de códigos</button>
     <button id="btnAvance">Avance</button>
+    <button id="btnTheme" aria-pressed="false">Modo oscuro</button>
     <input type="file" id="file" accept=".xlsx,.xls,.xlsm,.csv" hidden>
     <input type="file" id="fileAv" accept=".json" hidden>
     <input type="file" id="fileIng" accept=".xlsx,.xls,.xlsm,.csv" hidden>
@@ -1328,6 +1363,32 @@ loadMasters();loadVis();S.cfg=Object.assign({origen:'',obs:'UVA DE MESA'},lsGet(
     rebuild(true,false);S.file=L.file+' · última carga a las '+L.at+', restaurada al abrir';
     $('#drop').hidden=true;$('#app').hidden=false;render();toast('Se restauró el Excel de la sesión anterior');}
   catch(err){console.error(err);}
+})();
+
+/* ---------- Tema claro u oscuro ---------- */
+(function(){
+  const KEY='pc8.theme',btn=document.getElementById('btnTheme'),root=document.documentElement;
+  const apply=t=>{root.setAttribute('data-theme',t);btn.textContent=t==='dark'?'Modo claro':'Modo oscuro';btn.setAttribute('aria-pressed',t==='dark');};
+  let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY));}catch(e){}
+  apply(saved||(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+  btn.onclick=()=>{const t=root.getAttribute('data-theme')==='dark'?'light':'dark';apply(t);try{localStorage.setItem(KEY,JSON.stringify(t));}catch(e){}};
+})();
+/* ---------- Riel de pasos: muestra en qué parte de la guía vas y salta a ella ---------- */
+(function(){
+  const d=document.getElementById('detail');if(!d||!window.MutationObserver)return;
+  const NAMES=['Partida','Destino','Transporte','Vehículo','Chofer','Adicional'];
+  const secs=()=>[...d.querySelectorAll('.dsec')].filter(x=>x.querySelector('.stp'));
+  const topOf=x=>x.getBoundingClientRect().top-d.getBoundingClientRect().top;
+  function mark(){const rail=d.querySelector('.rail');if(!rail)return;const h=d.querySelector('.dhead').offsetHeight;
+    let cur=0;secs().forEach((x,i)=>{if(topOf(x)<=h+60)cur=i;});
+    [...rail.children].forEach((b,i)=>{b.classList.toggle('on',i===cur);b.classList.toggle('past',i<cur);});}
+  function build(){const head=d.querySelector('.dhead');if(!head||head.querySelector('.rail')||secs().length!==NAMES.length)return;
+    const rail=document.createElement('nav');rail.className='rail';rail.setAttribute('aria-label','Pasos de la guía');
+    NAMES.forEach((n,i)=>{const b=document.createElement('button');b.type='button';b.textContent=(i+1)+' '+n;
+      b.onclick=()=>{const x=secs()[i];if(x)d.scrollTo({top:d.scrollTop+topOf(x)-d.querySelector('.dhead').offsetHeight-6,behavior:'smooth'});};rail.append(b);});
+    head.append(rail);mark();}
+  new MutationObserver(build).observe(d,{childList:true,subtree:true});
+  d.addEventListener('scroll',mark,{passive:true});
 })();
 </script>
 </body>
